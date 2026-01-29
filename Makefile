@@ -7,7 +7,7 @@ test-go:
 	go test ./... -race
 
 test-lsp: build
-	cd test/lsp-test && ./test.hs
+	cd test/lsp-test && MELANGE_LSP_PATH=$(PWD)/melange-lsp ./test.hs
 
 test: test-go test-lsp
 
