@@ -1,6 +1,9 @@
 package lsp
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.lsp.dev/protocol"
@@ -47,46 +50,47 @@ func TestValidateDocumentLineNumbers(t *testing.T) {
 	}
 }
 
-func TestValidateDocument(t *testing.T) {
+func TestValidateDocumentFixtures(t *testing.T) {
 	tests := []struct {
-		name        string
-		content     string
-		wantMinDiag int // minimum expected diagnostics
-		wantMaxDiag int // maximum expected diagnostics (-1 = no upper bound)
+		fixture      string
+		wantDiags    int
+		wantContains string // substring in first diagnostic message
 	}{
-		{
-			name: "valid minimal config",
-			content: `package:
-  name: test-package
-  version: 1.0.0
-  epoch: 0`,
-			wantMinDiag: 0,
-			wantMaxDiag: 0,
-		},
-		{
-			name:        "invalid YAML",
-			content:     ":\n  :\n[invalid",
-			wantMinDiag: 1,
-			wantMaxDiag: -1,
-		},
-		{
-			name:        "empty content",
-			content:     "",
-			wantMinDiag: 0,
-			wantMaxDiag: -1, // just verify no panic
-		},
+		{"empty.yaml", 1, "EOF"},
+		{"package-only.yaml", 1, "name must match regex"},
+		{"missing-version.yaml", 1, "version must not be empty"},
+		{"minimal-valid.yaml", 0, ""},
+		{"full-valid.yaml", 0, ""},
+		{"bad-epoch-type.yaml", 1, "unmarshal"},
+		{"invalid-syntax.yaml", 1, "yaml"},
+		{"unknown-field.yaml", 1, "not found in type"},
+		{"subpackage-no-name.yaml", 1, "name"},
+		{"realistic.yaml", 0, ""},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			diags := ValidateDocument("file:///test.yaml", tt.content)
-			count := len(diags)
+	// Find testdata directory relative to this test file
+	testdataDir := filepath.Join("..", "..", "test", "testdata")
 
-			if count < tt.wantMinDiag {
-				t.Errorf("got %d diagnostics, want at least %d", count, tt.wantMinDiag)
+	for _, tt := range tests {
+		t.Run(tt.fixture, func(t *testing.T) {
+			content, err := os.ReadFile(filepath.Join(testdataDir, tt.fixture))
+			if err != nil {
+				t.Fatalf("failed to read fixture %s: %v", tt.fixture, err)
 			}
-			if tt.wantMaxDiag >= 0 && count > tt.wantMaxDiag {
-				t.Errorf("got %d diagnostics, want at most %d", count, tt.wantMaxDiag)
+
+			diags := ValidateDocument(protocol.DocumentURI("file:///"+tt.fixture), string(content))
+
+			if len(diags) != tt.wantDiags {
+				t.Errorf("got %d diagnostics, want %d", len(diags), tt.wantDiags)
+				for i, d := range diags {
+					t.Logf("  diag[%d]: %s", i, d.Message)
+				}
+			}
+
+			if tt.wantContains != "" && len(diags) > 0 {
+				if !strings.Contains(strings.ToLower(diags[0].Message), strings.ToLower(tt.wantContains)) {
+					t.Errorf("diagnostic message %q does not contain %q", diags[0].Message, tt.wantContains)
+				}
 			}
 
 			// All diagnostics should have non-empty messages
@@ -99,14 +103,15 @@ func TestValidateDocument(t *testing.T) {
 	}
 }
 
-func TestDiagnosticForError(t *testing.T) {
-	// Feed invalid melange YAML to get diagnostics
-	content := `package:
-  name: test
-  version: 1.0.0
-  epoch: not-a-number`
+func TestDiagnosticMetadata(t *testing.T) {
+	// Verify diagnostic metadata (source, range) using bad-epoch-type fixture
+	testdataDir := filepath.Join("..", "..", "test", "testdata")
+	content, err := os.ReadFile(filepath.Join(testdataDir, "bad-epoch-type.yaml"))
+	if err != nil {
+		t.Fatalf("failed to read fixture: %v", err)
+	}
 
-	diags := ValidateDocument("file:///test.yaml", content)
+	diags := ValidateDocument(protocol.DocumentURI("file:///test.yaml"), string(content))
 	if len(diags) == 0 {
 		t.Fatal("expected at least one diagnostic for invalid config")
 	}
@@ -121,13 +126,5 @@ func TestDiagnosticForError(t *testing.T) {
 	// Verify non-empty message
 	if d.Message == "" {
 		t.Error("diagnostic message is empty")
-	}
-
-	// Current behavior: all ranges are {0,0}→{0,0} (line extraction not yet implemented)
-	zeroPos := protocol.Position{Line: 0, Character: 0}
-	if d.Range.Start != zeroPos || d.Range.End != zeroPos {
-		t.Errorf("expected zero range {0,0}→{0,0}, got {%d,%d}→{%d,%d}",
-			d.Range.Start.Line, d.Range.Start.Character,
-			d.Range.End.Line, d.Range.End.Character)
 	}
 }

@@ -1,0 +1,46 @@
+package:
+  name: example-package
+  version: 2.1.0
+  epoch: 1
+  description: A realistic example melange package
+  copyright:
+    - license: Apache-2.0
+  dependencies:
+    runtime:
+      - glibc
+      - openssl
+
+environment:
+  contents:
+    packages:
+      - build-base
+      - cmake
+
+pipeline:
+  - uses: fetch
+    with:
+      uri: https://example.com/source-${{package.version}}.tar.gz
+      expected-sha256: abc123
+
+  - name: configure
+    runs: |
+      cmake -B build -DCMAKE_INSTALL_PREFIX=/usr
+
+  - name: build
+    runs: |
+      cmake --build build
+
+  - name: install
+    runs: |
+      DESTDIR=${{targets.destdir}} cmake --install build
+
+subpackages:
+  - name: example-package-dev
+    description: Development headers
+    pipeline:
+      - uses: split/dev
+
+  - name: example-package-doc
+    description: Documentation
+    pipeline:
+      - uses: split/manpages
