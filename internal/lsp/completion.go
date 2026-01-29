@@ -244,8 +244,11 @@ func findParentPath(lines []string, line, cursorIndent int) []string {
 		// Check if it's a list item
 		if strings.HasPrefix(content, "- ") {
 			inListItem = true
-			content = strings.TrimPrefix(content, "- ")
 			listIndex++
+			// Don't extract the key from the list item line — it's a sibling
+			// key within the item, not a path component. Continue looking for
+			// the container key (e.g., "pipeline:").
+			continue
 		}
 
 		// Extract the key name

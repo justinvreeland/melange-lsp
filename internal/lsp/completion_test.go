@@ -165,7 +165,7 @@ func TestGetCompletions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			items := getCompletions(tt.content, tt.position)
+			items := getCompletions(tt.content, tt.position, nil)
 			if len(items) < tt.wantMinimum {
 				t.Errorf("got %d completions, want at least %d", len(items), tt.wantMinimum)
 			}
