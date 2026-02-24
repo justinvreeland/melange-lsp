@@ -22,6 +22,33 @@ func TestHoverBuiltinVar(t *testing.T) {
 	}
 }
 
+func TestHoverBuiltinResolvesValue(t *testing.T) {
+	content := `package:
+  name: busybox
+  version: 1.36.1
+  epoch: 7
+pipeline:
+  - runs: echo ${{package.name}} ${{package.version}}
+`
+	// Hover on package.name — should resolve to "busybox"
+	hover := getHover(content, protocol.Position{Line: 5, Character: 20})
+	if hover == nil {
+		t.Fatal("expected hover result, got nil")
+	}
+	if !contains(hover.Contents.Value, "busybox") {
+		t.Errorf("expected resolved value 'busybox', got: %s", hover.Contents.Value)
+	}
+
+	// Hover on package.version — should resolve to "1.36.1"
+	hover2 := getHover(content, protocol.Position{Line: 5, Character: 40})
+	if hover2 == nil {
+		t.Fatal("expected hover result for version, got nil")
+	}
+	if !contains(hover2.Contents.Value, "1.36.1") {
+		t.Errorf("expected resolved value '1.36.1', got: %s", hover2.Contents.Value)
+	}
+}
+
 func TestHoverUserVar(t *testing.T) {
 	content := `vars:
   foo: bar-value
