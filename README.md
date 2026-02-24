@@ -2,18 +2,21 @@
 
 Language Server Protocol (LSP) implementation for [melange](https://github.com/chainguard-dev/melange) configuration files.
 
+> **Note:** This project has been developed entirely by LLMs — primarily [Claude](https://claude.ai) (Anthropic), with contributions from Qwen and others. Human involvement has been limited to direction, review, and testing.
+
 ## What is melange?
 
 Melange is a declarative APK package build system using YAML-based pipeline configurations. It's commonly used with Wolfi and Alpine Linux ecosystems for building secure software artifacts.
 
-## Goals
+## Features
 
-Provide IDE support for melange YAML configurations including:
-- Autocompletion for pipeline names and configuration keys
-- Validation of configuration schema
-- Hover documentation for built-in pipelines
-- Template variable support
-- Diagnostics for common errors
+- **Completions** — config keys, pipeline names (`fetch`, `git-checkout`, etc.), and subpackage fields
+- **Diagnostics** — validation via melange's own parser, surfacing real parse errors
+- **Hover** — resolved values for `${{...}}` variable expressions (built-in vars, user `vars:`, `range:` keys)
+- **Document symbols** — package metadata, pipeline steps, subpackages
+- **Document sync** — full text synchronization on open/change/close
+
+Early development — see `docs/PLAN.md` for the phased roadmap.
 
 ## Building
 
@@ -26,20 +29,5 @@ make build
 ```bash
 make fmt    # Format code
 make lint   # Run linters
-make test   # Run tests
+make test   # Run tests (Go unit + LSP integration)
 ```
-
-## Status
-
-Early development. See `docs/PLAN.md` for the phased roadmap.
-
-Current capabilities:
-- Document synchronization (open/change/close)
-- Diagnostics via melange parser validation
-- Completions for melange config keys and pipeline names
-- Document symbols (package, pipeline steps, subpackages)
-- Hover for `${{...}}` variable expressions (built-ins, user vars, range vars)
-
-## Development History
-
-This project has been developed entirely by LLMs, primarily [Claude](https://claude.ai) (Anthropic) with contributions from Qwen and others. Human involvement has been limited to direction, review, and testing.
