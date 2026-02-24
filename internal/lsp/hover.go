@@ -105,11 +105,35 @@ func findExpressionAt(line string, col int) (expr string, start, end int) {
 	return "", 0, 0
 }
 
+// resolveBuiltinValue attempts to resolve a built-in variable's value from the document.
+// Returns empty string if the value can't be determined or isn't set.
+func resolveBuiltinValue(expr, content string) string {
+	cfg, err := parser.Parse(content)
+	if err != nil {
+		return ""
+	}
+	switch expr {
+	case "package.name":
+		return cfg.Package.Name
+	case "package.version":
+		return cfg.Package.Version
+	case "package.epoch":
+		if cfg.Package.Epoch > 0 {
+			return fmt.Sprintf("%d", cfg.Package.Epoch)
+		}
+	}
+	return ""
+}
+
 // lookupHoverInfo returns markdown hover text for a melange variable expression.
 func lookupHoverInfo(expr, content string, lines []string, lineIdx int) string {
 	// Check built-in variables
 	if desc, ok := builtinVarDescriptions[expr]; ok {
-		return fmt.Sprintf("**`${{%s}}`**\n\nBuilt-in: %s", expr, desc)
+		// Try to resolve the actual value from the document
+		if val := resolveBuiltinValue(expr, content); val != "" {
+			return fmt.Sprintf("**%s**\n\n`${{%s}}` — %s", val, expr, desc)
+		}
+		return fmt.Sprintf("**`${{%s}}`**\n\n%s", expr, desc)
 	}
 
 	// Check vars.* — user-defined variables
