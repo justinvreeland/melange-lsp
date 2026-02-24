@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is an LSP (Language Server Protocol) server for [melange](https://github.com/chainguard-dev/melange) YAML configuration files. Melange is a declarative APK package build system used with Wolfi and Alpine Linux.
 
-The project is in early development — see `docs/PLAN.md` for the phased roadmap. Phases 1-2 (LSP skeleton, basic parsing, schema completions) are mostly complete.
+The project is in early development — see `docs/PLAN.md` for the phased roadmap. Phases 1-2 are complete, with progress into Phase 3 (pipeline registry, hover) and Phase 4 (template variable hover/resolution).
 
 ## Build and Development Commands
 
@@ -37,8 +37,10 @@ The LSP server communicates over stdin/stdout using JSON-RPC 2.0.
 - `internal/lsp/completion.go` — Completion provider that determines the YAML path at cursor position and delegates to schema lookups
 - `internal/lsp/diagnostics.go` — Validation using melange's own `config.ParseConfiguration` against an in-memory filesystem (`memfs`)
 - `internal/lsp/symbols.go` — Document symbol extraction (package, pipeline steps, subpackages)
-- `internal/lsp/stubs.go` — Empty implementations for ~30 unimplemented LSP methods
-- `internal/parser/yaml.go` — Lightweight YAML unmarshaling into `MelangeConfig` struct
+- `internal/lsp/hover.go` — Hover provider for `${{...}}` variable expressions (built-ins, user vars, range vars)
+- `internal/lsp/stubs.go` — Empty implementations for unimplemented LSP methods
+- `internal/parser/yaml.go` — Lightweight YAML unmarshaling into `MelangeConfig` struct (package, pipeline, subpackages, vars, data)
+- `internal/pipeline/registry.go` — Pipeline registry that discovers and caches pipeline definitions from directories
 - `internal/schema/schema.go` — Reflection-based extraction of completion items from melange's Go types (uses YAML struct tags, checks `omitempty` for required fields)
 
 **Key dependencies:**
@@ -48,13 +50,17 @@ The LSP server communicates over stdin/stdout using JSON-RPC 2.0.
 - `chainguard.dev/melange/pkg/config` — Melange's config parser (used for validation and schema reflection)
 - `github.com/psanford/memfs` — In-memory filesystem for validation without temp files
 
-**Validation approach:** Documents are validated by writing content to an in-memory filesystem and running melange's actual parser against it. This ensures diagnostics match what melange would produce. Note: all diagnostic positions are currently reported at line 0, column 0.
+**Validation approach:** Documents are validated by writing content to an in-memory filesystem and running melange's actual parser against it. This ensures diagnostics match what melange would produce. Line numbers are extracted from melange error messages to provide accurate diagnostic positions.
 
 **Completion approach:** `completion.go` walks backwards from the cursor to determine the YAML path (e.g., `["package"]`, `["pipeline", "0"]`), then `schema.go` uses reflection on melange's config types to return matching field names as completion items.
+
+**Hover approach:** `hover.go` finds the `${{...}}` expression at cursor position, then resolves it — built-in vars get static descriptions, `vars.*` get their resolved values from the document, and `range.*` get the matching data entry keys.
 
 ## Current Capabilities
 
 - Document synchronization (open/change/close)
 - Document symbols (package, pipeline steps, subpackages)
-- Diagnostics via melange parser validation
+- Diagnostics via melange parser validation (with line-level positions)
 - Completions for melange config keys (top-level, package, pipeline, subpackage sections)
+- Completions for pipeline names from melange's built-in pipelines
+- Hover for `${{...}}` variable expressions (built-ins, user `vars:`, `range:` keys)
